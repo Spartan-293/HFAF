@@ -1,0 +1,32 @@
+name: demo
+model:
+  backend: llama_cli
+  # Rutas relativas a HOME o al directorio del proyecto: nada atado a una máquina.
+  cli_binary: ~/llama.cpp/build/bin/llama-cli
+  model_path: ~/.models/gguf/vensa-1.1b.gguf
+  embed_path: ""
+  n_ctx: 512
+  n_threads: 2
+  temperature: 0.1
+  max_tokens: 64
+  timeout: 420
+  # Modo híbrido (opcional): descomenta y pon la clave en OPENAI_API_KEY.
+  # backend: cloud
+  # cloud_base_url: https://api.openai.com/v1
+  # cloud_model: gpt-4o-mini
+  # cloud_api_key_env: OPENAI_API_KEY
+  # cloud_max_tokens: 1024
+targets:
+  firmware:
+    compiler: gcc
+    sources: [src, include]
+    includes: [src, include]
+  hdl:
+    source_dir: hdl
+    simulator: verilator
+  pcb:
+    project: pcb
+chunk_size: 400
+chunk_overlap: 60
+context_chars: 1600
+rag_top_k: 2

@@ -1,0 +1,60 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- OpenAI-compatible `cloud` backend for hybrid operation (remote generation,
+  local RAG/embeddings), with API key read only from an allowlisted env var.
+
+### Fixed
+
+- Full diff and explicit hash-based confirmation before applying large patches.
+- Bearer token stripped from cross-host redirects and HTTPS enforced.
+- Secret redaction and `0600` permissions for the audit log.
+- Protected `.hfaf/`, `.git/`, `.github/` and `hfaf.yaml` from generated patches.
+- Process groups killed on sandbox timeouts.
+- `contents: read` permission added to the PyPI publish workflow.
+- Secret-like filenames excluded from ingestion.
+- Cloud backend no longer requires a local GGUF; shared key/host allowlist.
+- Context truncation keeps compiler errors and always closes `<untrusted>`.
+- Large patches are stored with `0600` and redacted before confirmation.
+- Patches cannot touch nested or symlinked state/config paths.
+- Removed `RLIMIT_CPU` (it killed multithreaded llama.cpp before the wall timeout)
+  and incomplete `llama-cli` output is now an error.
+- `hfaf check pcb` fails when `kicad-cli` fails even if a report exists.
+- Ingestion works under hidden ancestor directories and no longer skips
+  legitimate files such as `tokenizer.c`.
+- `hfaf init` writes portable `~/...` paths; invalid YAML values fail cleanly.
+- PCB reports with invalid JSON are rejected; `ask` also marks RAG as untrusted;
+  numeric model settings are validated at load time.
+
+### Tests
+
+- 41 tests covering approval, sandbox, cloud, audit, patch denylist, toolchains
+  and regressions found during review.
+
+## [0.1.0] - 2026-11-29
+
+### Added
+
+- CLI `hfaf` with `init`, `doctor`, `ingest`, `ask`, `gen`, `check`, `sim`,
+  `fix`, `apply` and `log`.
+- Local LLM backends: `llama_cli` (prebuilt llama.cpp binary) and optional
+  `llama_cpp` via `pip install hfaf[llama-cpp]`.
+- RAG over PDFs and source code using SQLite + numpy and lexical hashing
+  embeddings (no second model loaded).
+- Targets for firmware (gcc/clang), HDL (Verilator/iverilog/Yosys) and PCB
+  (KiCad ERC/DRC).
+- Human approval loop: unified diff, explicit confirmation and backups before
+  applying any model-generated patch.
+- Append-only audit log in `.hfaf/audit.jsonl`.
+- Resource-limited sandbox for toolchain execution.
+- Hardware-aware `hfaf init` defaults and a portable demo project.
+
+[Unreleased]: https://github.com/Spartan-293/HFAF/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Spartan-293/HFAF/releases/tag/v0.1.0

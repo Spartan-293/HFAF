@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# HFAF estado local
+.hfaf/
+*.sqlite3
+*.db
+
+# Modelos y binarios (nunca versionar)
+*.gguf
+*.bin
+*.whl
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.pem
+*.key
+credentials*.json
+.env.*
+
+# Entorno / editor
+.env
+.DS_Store
+.vscode/
+.idea/
