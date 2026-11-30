@@ -128,7 +128,8 @@ def test_pcb_check_fails_when_kicad_cli_fails(
 def test_init_writes_portable_paths(tmp_path: Path) -> None:
     text = default_config(tmp_path).to_yaml()
     assert "/home/" not in text
-    assert "~/" in text
+    # En una máquina sin modelos se usa una ruta relativa al proyecto.
+    assert "~/" in text or "models/modelo.gguf" in text
 
 
 def test_invalid_yaml_integer_has_clear_error(tmp_path: Path) -> None:
