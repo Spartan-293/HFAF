@@ -116,6 +116,12 @@ pip install -e '.[dev]'
 python -m pytest -q
 ```
 
+## More documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+
 ## License
 
 MIT © Spartan-293. See [LICENSE](LICENSE).

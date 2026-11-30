@@ -38,6 +38,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 41 tests covering approval, sandbox, cloud, audit, patch denylist, toolchains
   and regressions found during review.
 
+### Project infrastructure
+
+- CI workflow running pytest on Python 3.11, 3.12 and 3.13.
+- Manual PyPI publish workflow for retrying after trusted publisher setup.
+- Release assets workflow that builds and uploads sdist/wheel.
+- `CONTRIBUTING.md`, issue templates, PR template and architecture docs.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

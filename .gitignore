@@ -15,6 +15,7 @@ venv/
 .hfaf/
 *.sqlite3
 *.db
+*.kicad_prl
 
 # Modelos y binarios (nunca versionar)
 *.gguf
