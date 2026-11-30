@@ -116,6 +116,17 @@ pip install -e '.[dev]'
 python -m pytest -q
 ```
 
+## Publishing (maintainers)
+
+1. In PyPI, add a trusted publisher: owner `Spartan-293`, repository `HFAF`,
+   workflow `publish.yml` (or `publish-manual.yml`), environment `pypi`.
+2. In GitHub, create the repository variable `PYPI_READY` with value `true`.
+3. Re-run the **Publish to PyPI (manual retry)** workflow from the Actions tab.
+   Pushing changes to that workflow also triggers it, but only when
+   `PYPI_READY=true`.
+
+The workflow uses OIDC trusted publishing, so no API token is stored.
+
 ## More documentation
 
 - [Architecture](docs/ARCHITECTURE.md)

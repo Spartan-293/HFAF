@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Project infrastructure
 
 - CI workflow running pytest on Python 3.11, 3.12 and 3.13.
-- Manual PyPI publish workflow for retrying after trusted publisher setup.
+- Manual PyPI publish workflow with `PYPI_READY` guard and push trigger.
 - Release assets workflow that builds and uploads sdist/wheel.
 - `CONTRIBUTING.md`, issue templates, PR template and architecture docs.
 

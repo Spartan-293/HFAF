@@ -1,11 +1,19 @@
 name: Publish to PyPI (manual retry)
 
+# Se ejecuta manualmente, o al modificar este archivo. El job está protegido
+# por la variable de repositorio PYPI_READY: configura el trusted publisher en
+# PyPI y crea esa variable con valor "true" antes de habilitar la publicación.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-manual.yml
 
 jobs:
   publish:
     name: Build and publish
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.PYPI_READY == 'true' }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
