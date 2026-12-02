@@ -4,10 +4,11 @@ import stat
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
 from hfaf.agent.context import build_context
 from hfaf.agent.patch import safe_path
-from hfaf.cli import _ask_prompt, _confirm_diff, _models
+from hfaf.cli import _ask_prompt, _confirm_diff, _models, app
 from hfaf.config import ModelConfig, ProjectConfig, default_config
 from hfaf.llm.cloud import CloudLLM
 from hfaf.llm.llama_cli import LlamaCliLLM
@@ -187,3 +188,9 @@ def test_model_numeric_fields_are_validated(tmp_path: Path) -> None:
 def test_ingest_allows_legitimate_source_names() -> None:
     for name in ("tokenizer.c", "password_check.c", "secret_share.c", "api_key_store.c"):
         assert _is_denied(Path(name)) is False, name
+
+
+def test_version_option() -> None:
+    result = CliRunner().invoke(app, ["--version"])
+    assert result.exit_code == 0
+    assert "0.1.1" in result.stdout

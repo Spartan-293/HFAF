@@ -7,12 +7,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import typer
+import yaml
 from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Confirm
 from rich.syntax import Syntax
 from rich.table import Table
 
+from hfaf import __version__
 from hfaf.agent.loop import run as run_loop
 from hfaf.agent.patch import apply_patches, parse_file_blocks, render_patches
 from hfaf.config import ProjectConfig, default_config
@@ -36,6 +38,23 @@ app = typer.Typer(
     add_completion=False,
 )
 console = Console()
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        console.print(f"HFAF {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main_callback(
+    version: bool = typer.Option(
+        False, "--version", callback=_version_callback, is_eager=True,
+        help="Muestra la versión de HFAF y sale.",
+    ),
+) -> None:
+    """Hardware & Firmware Assisted Forge."""
+
 
 ALLOWED_KEY_ENVS = {"OPENAI_API_KEY", "HFAF_CLOUD_API_KEY"}
 ALLOWED_CLOUD_HOSTS = {
@@ -366,12 +385,44 @@ def gen(
 
 @app.command()
 def check(target: str = typer.Argument("firmware")) -> None:
-    """Compila / lint / sintetiza / comprueba ERC-DRC del target."""
+    """Compila / lint / sintetiza / comprueba ERC-DRC del target.
+
+    Usa 'all' para verificar firmware, HDL y PCB en una sola llamada.
+    """
     config = _config()
+    if target == "all":
+        failures: list[str] = []
+        for name, cls in TARGET_CLASSES.items():
+            console.print(f"[bold]{name}[/bold]")
+            result = cls(config).check()
+            _show_result(result)
+            if not result.ok:
+                failures.append(name)
+        if failures:
+            console.print("[red]Fallaron: " + ", ".join(failures) + "[/red]")
+            raise typer.Exit(1)
+        return
     result = _target(target, config).check()
     _show_result(result)
     if not result.ok:
         raise typer.Exit(1)
+
+
+@app.command(name="config")
+def show_config() -> None:
+    """Muestra la configuración efectiva (secretos redactados)."""
+    config = _config()
+    data = {
+        "root": str(config.root),
+        "name": config.name,
+        "model": _redact(vars(config.model)),
+        "targets": config.targets,
+        "chunk_size": config.chunk_size,
+        "chunk_overlap": config.chunk_overlap,
+        "context_chars": config.context_chars,
+        "rag_top_k": config.rag_top_k,
+    }
+    console.print(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
 
 
 @app.command()

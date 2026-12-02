@@ -1,5 +1,6 @@
 # HFAF — Hardware & Firmware Assisted Forge
 
+[![PyPI](https://img.shields.io/pypi/v/hfaf.svg)](https://pypi.org/project/hfaf/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A local, human-in-the-loop CLI for hardware and firmware development assisted
@@ -32,6 +33,12 @@ pip install -e .
 
 # Optional: llama-cpp-python backend (needs a CPU with AVX)
 pip install -e '.[llama-cpp]'
+```
+
+Or install the published package directly:
+
+```bash
+pip install hfaf
 ```
 
 ## Quick start

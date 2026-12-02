@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-02
+
+### Added
+
+- Global `--version` option.
+- `hfaf check all` to verify firmware, HDL and PCB in one command.
+- `hfaf config` to print the effective configuration with secrets redacted.
+
+### Changed
+
+- README now links to the published PyPI package.
+
 ### Added
 
 - OpenAI-compatible `cloud` backend for hybrid operation (remote generation,
@@ -63,5 +75,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resource-limited sandbox for toolchain execution.
 - Hardware-aware `hfaf init` defaults and a portable demo project.
 
-[Unreleased]: https://github.com/Spartan-293/HFAF/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Spartan-293/HFAF/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Spartan-293/HFAF/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Spartan-293/HFAF/releases/tag/v0.1.0
