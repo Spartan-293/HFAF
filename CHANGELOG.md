@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- `hfaf init --backend cloud` and `hfaf init --low-spec` (Qwen2.5-Coder-1.5B Q4).
+- Actionable diagnostics for gcc, Verilator, KiCad and GHDL errors, shown by
+  `check`, `sim` and injected into `fix`.
+- GHDL target for VHDL with a counter/testbench demo.
+- KiCad structural validation of `.kicad_sch`/`.kicad_pcb` before ERC/DRC.
+- Cached embedding matrix in the vector store for faster repeated RAG queries.
+- Public `ROADMAP.md` and `docs/TUTORIAL.md` ("from zero to firmware").
+
 ## [0.1.1] - 2026-12-02
 
 ### Added
@@ -79,6 +91,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resource-limited sandbox for toolchain execution.
 - Hardware-aware `hfaf init` defaults and a portable demo project.
 
-[Unreleased]: https://github.com/Spartan-293/HFAF/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Spartan-293/HFAF/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Spartan-293/HFAF/releases/tag/v0.2.0
 [0.1.1]: https://github.com/Spartan-293/HFAF/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Spartan-293/HFAF/releases/tag/v0.1.0

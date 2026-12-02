@@ -49,10 +49,15 @@ class VectorStore:
             "CREATE INDEX IF NOT EXISTS idx_documents_source ON documents(source)"
         )
         self._conn.commit()
+        self._version = 0
+        self._cache_key: tuple[int, int] | None = None
+        self._cached_rows: list[tuple] | None = None
+        self._cached_matrix: np.ndarray | None = None
 
     def clear(self) -> None:
         self._conn.execute("DELETE FROM documents")
         self._conn.commit()
+        self._version += 1
 
     def add(self, chunks: list[Chunk], embedder: Embedder, batch_size: int = 32) -> int:
         if not chunks:
@@ -70,6 +75,7 @@ class VectorStore:
                 )
                 inserted += 1
         self._conn.commit()
+        self._version += 1
         return inserted
 
     def search(self, query: str, embedder: Embedder, top_k: int = 5) -> list[Hit]:
@@ -79,9 +85,16 @@ class VectorStore:
         if not rows:
             return []
         vector = np.asarray(embedder.embed(query)[0], dtype=np.float32)
-        matrix = np.stack(
-            [np.frombuffer(row[4], dtype=np.float32) for row in rows]
-        )
+
+        key = (self._version, len(rows))
+        if self._cache_key != key or self._cached_matrix is None:
+            self._cached_rows = rows
+            self._cached_matrix = np.stack(
+                [np.frombuffer(row[4], dtype=np.float32) for row in rows]
+            )
+            self._cache_key = key
+        rows = self._cached_rows or rows
+        matrix = self._cached_matrix
         if matrix.shape[1] != vector.shape[0]:
             raise ValueError(
                 "Dimensión de embeddings inconsistente; ejecuta 'hfaf ingest' de nuevo."

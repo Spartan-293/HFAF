@@ -12,8 +12,8 @@ resource-limited sandbox. Every step is recorded in an audit log.
 
 ## Features
 
-- **Three targets in one tool:** firmware (gcc/clang), HDL (Verilator,
-  iverilog, Yosys) and PCB (KiCad ERC/DRC).
+- **Four targets in one tool:** firmware (gcc/clang), HDL (Verilator,
+  iverilog, Yosys), VHDL (GHDL) and PCB (KiCad ERC/DRC + structural validation).
 - **Local RAG** over datasheets (PDF) and source code, stored in SQLite with
   numpy similarity. No external service, no second model loaded by default.
 - **Approval loop:** `generate → propose diff → approve → apply → verify → fix`.
@@ -45,6 +45,8 @@ pip install hfaf
 
 ```bash
 hfaf init                       # create hfaf.yaml in the current directory
+hfaf init --backend cloud       # cloud-first configuration
+hfaf init --low-spec            # 1.5B Q4 model, short context for modest CPUs
 hfaf doctor                     # check models and toolchains
 hfaf ingest datasheets/         # index PDFs and source files
 hfaf ask "What I2C address does the sensor use?"
@@ -144,6 +146,8 @@ The workflow uses OIDC trusted publishing, so no API token is stored.
 ## More documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Tutorial: from zero to firmware](docs/TUTORIAL.md)
+- [Roadmap](ROADMAP.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 

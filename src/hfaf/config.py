@@ -173,26 +173,43 @@ def _detect_model() -> str:
     return "models/modelo.gguf"
 
 
-def default_config(root: Path) -> ProjectConfig:
+LOW_SPEC_MODEL = "models/Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf"
+
+
+def default_config(
+    root: Path, *, backend: str = "auto", low_spec: bool = False
+) -> ProjectConfig:
     """Config inicial adaptada al equipo detectado (CPU, RAM, binarios)."""
     import os
 
+    if backend not in ("auto", "llama_cli", "llama_cpp", "cloud"):
+        raise ValueError(f"backend no válido: {backend}")
+
     root = root.resolve()
     threads = max(1, min(2, os.cpu_count() or 2))
+    if backend == "auto":
+        detected = Path(_detect_model()).expanduser()
+        chosen = "cloud" if not low_spec and not detected.is_file() else "llama_cli"
+    else:
+        chosen = backend
+    model = ModelConfig(
+        backend=chosen,
+        cli_binary=_detect_cli_binary(),
+        model_path=(
+            "" if chosen == "cloud"
+            else (LOW_SPEC_MODEL if low_spec else _detect_model())
+        ),
+        embed_path="",
+        n_ctx=512,
+        n_threads=threads,
+        temperature=0.1,
+        max_tokens=64,
+        timeout=420,
+    )
     return ProjectConfig(
         name=root.name or "hfaf-project",
         root=root,
-        model=ModelConfig(
-            backend="llama_cli",
-            cli_binary=_detect_cli_binary(),
-            model_path=_detect_model(),
-            embed_path="",
-            n_ctx=512,
-            n_threads=threads,
-            temperature=0.1,
-            max_tokens=64,
-            timeout=420,
-        ),
+        model=model,
         targets={
             "firmware": {
                 "compiler": "gcc",
@@ -201,5 +218,8 @@ def default_config(root: Path) -> ProjectConfig:
             },
             "hdl": {"source_dir": "hdl", "simulator": "verilator"},
             "pcb": {"project": "pcb"},
+            "ghdl": {"source_dir": "vhdl"},
         },
+        context_chars=1600 if low_spec else 24000,
+        rag_top_k=2 if low_spec else 6,
     )

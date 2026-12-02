@@ -26,6 +26,8 @@ targets:
     simulator: verilator
   pcb:
     project: pcb
+  ghdl:
+    source_dir: vhdl
 chunk_size: 400
 chunk_overlap: 60
 context_chars: 1600

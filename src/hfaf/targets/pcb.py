@@ -30,6 +30,27 @@ class PCBTarget(Target):
         return matches[0] if matches else None
 
     @staticmethod
+    def _structure_issues(path) -> list[str]:
+        """Validación S-expression mínima antes de ERC/DRC."""
+        if not path.is_file():
+            return [f"{path.name}: archivo no encontrado"]
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            return [f"{path.name}: no se puede leer ({exc})"]
+        issues: list[str] = []
+        expected = "(kicad_sch" if path.suffix == ".kicad_sch" else "(kicad_pcb"
+        if expected not in text:
+            issues.append(f"{path.name}: falta la cabecera {expected}")
+        if "(version" not in text:
+            issues.append(f"{path.name}: falta '(version ...)'")
+        if text.count("(") != text.count(")"):
+            issues.append(f"{path.name}: paréntesis desbalanceados")
+        if path.suffix == ".kicad_pcb" and "(layers" not in text:
+            issues.append(f"{path.name}: falta la sección '(layers ...)'")
+        return issues
+
+    @staticmethod
     def _summarise(report) -> tuple[bool, str]:
         raw = report.read_text(encoding="utf-8", errors="replace")
         try:
@@ -64,6 +85,11 @@ class PCBTarget(Target):
                 board = self._find(suffix)
                 if board is None:
                     continue
+                issues = self._structure_issues(board)
+                if issues:
+                    all_ok = False
+                    outputs.append(f"{command} ({board.name}): " + "; ".join(issues))
+                    continue
                 report = tmp / f"{command}.json"
                 result = run(
                     [
@@ -96,7 +122,10 @@ class PCBTarget(Target):
 
     def system_prompt(self) -> str:
         return super().system_prompt() + (
-            "\n\nEl target es un diseño PCB/KiCad. Respeta clearances, anchos de "
-            "pista y asignación de pines del contexto. No cambies footprints sin "
-            "justificación. Cualquier cambio debe ser verificable con ERC/DRC."
+            "\n\nEl target es un diseño PCB/KiCad. Los archivos .kicad_sch y "
+            ".kicad_pcb son S-expresiones: conserva paréntesis balanceados, la "
+            "cabecera '(kicad_sch' o '(kicad_pcb)' y la sección '(version ...)'. "
+            "Respeta clearances, anchos de pista y asignación de pines del "
+            "contexto. No cambies footprints sin justificación. Cualquier cambio "
+            "debe ser verificable con ERC/DRC."
         )

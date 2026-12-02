@@ -11,10 +11,11 @@ from hfaf.agent.context import build_context
 from hfaf.agent.patch import safe_path
 from hfaf.cli import _ask_prompt, _confirm_diff, _models, app
 from hfaf.config import ModelConfig, ProjectConfig, default_config
+from hfaf.diagnostics import diagnose
 from hfaf.llm.cloud import CloudLLM
 from hfaf.llm.llama_cli import LlamaCliLLM
 from hfaf.rag.ingest import _is_denied, ingest
-from hfaf.rag.store import VectorStore
+from hfaf.rag.store import Chunk, VectorStore
 from hfaf.safety.audit import AuditLog
 from hfaf.safety.sandbox import CommandResult
 from hfaf.targets import pcb as pcb_module
@@ -191,10 +192,46 @@ def test_ingest_allows_legitimate_source_names() -> None:
         assert _is_denied(Path(name)) is False, name
 
 
+def test_init_profiles(tmp_path: Path) -> None:
+    cloud = default_config(tmp_path, backend="cloud")
+    assert cloud.model.backend == "cloud"
+    low = default_config(tmp_path, low_spec=True)
+    assert "1.5B" in low.model.model_path
+    assert low.context_chars == 1600
+    assert low.rag_top_k == 2
+
+
+def test_diagnostics_are_actionable() -> None:
+    hints = diagnose(
+        "firmware", "fatal error: stdint.h: No such file or directory"
+    )
+    assert any("stdint.h" in hint for hint in hints)
+    assert diagnose("pcb", "** found 1 unconnected item **")
+
+
+def test_vector_store_cache_invalidates_on_ingest(tmp_path: Path) -> None:
+    embedder = _FakeEmbedder()
+    with VectorStore(tmp_path / "index.sqlite3") as store:
+        store.add([Chunk("a", "c", 0, "alfa")], embedder)
+        assert len(store.search("alfa", embedder)) == 1
+        store.clear()
+        store.add([Chunk("b", "c", 0, "beta"), Chunk("c", "c", 0, "gamma")], embedder)
+        assert len(store.search("beta", embedder, top_k=2)) == 2
+
+
+def test_pcb_structure_validation(tmp_path: Path) -> None:
+    broken = tmp_path / "bad.kicad_sch"
+    broken.write_text("(kicad_sch (version 20250114", encoding="utf-8")
+    issues = PCBTarget._structure_issues(broken)
+    assert any("paréntesis" in issue for issue in issues)
+
+
 def test_version_option() -> None:
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0
-    assert "0.1.1" in result.stdout
+    from hfaf import __version__
+
+    assert __version__ in result.stdout
 
 
 def test_doctor_json_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

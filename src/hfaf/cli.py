@@ -19,6 +19,7 @@ from hfaf import __version__
 from hfaf.agent.loop import run as run_loop
 from hfaf.agent.patch import apply_patches, parse_file_blocks, render_patches
 from hfaf.config import ProjectConfig, default_config
+from hfaf.diagnostics import diagnose
 from hfaf.llm.cloud import CloudLLM
 from hfaf.llm.hash import HashEmbedder
 from hfaf.llm.llama import LlamaEmbedder, LlamaLLM
@@ -29,6 +30,7 @@ from hfaf.rag.store import VectorStore
 from hfaf.safety.audit import AuditLog, _redact
 from hfaf.targets.base import Target
 from hfaf.targets.firmware import FirmwareTarget
+from hfaf.targets.ghdl import GhdlTarget
 from hfaf.targets.hdl import HDLTarget
 from hfaf.targets.pcb import PCBTarget
 
@@ -71,6 +73,7 @@ TARGET_CLASSES: dict[str, type[Target]] = {
     "firmware": FirmwareTarget,
     "hdl": HDLTarget,
     "pcb": PCBTarget,
+    "ghdl": GhdlTarget,
 }
 
 
@@ -214,7 +217,7 @@ def _approver_for(root: Path):
     return approver
 
 
-def _show_result(check) -> None:
+def _show_result(check, target_name: str | None = None) -> None:
     if check.stdout.strip():
         console.print(check.stdout.strip())
     if check.stderr.strip():
@@ -224,13 +227,28 @@ def _show_result(check) -> None:
         f"verificación {'OK' if check.ok else 'FALLÓ'}"
         f" (código {check.returncode})[/]"
     )
+    if not check.ok and target_name:
+        hints = diagnose(target_name, f"{check.stdout}\n{check.stderr}")
+        console.print("[yellow]Sugerencias:[/yellow]")
+        for hint in hints:
+            console.print(f"  • {hint}")
 
 
 @app.command()
-def init() -> None:
+def init(
+    backend: str = typer.Option(
+        "auto", "--backend", help="auto | llama_cli | llama_cpp | cloud"
+    ),
+    low_spec: bool = typer.Option(
+        False, "--low-spec", help="Perfil para CPUs modestas: modelo 1.5B Q4 y contexto corto."
+    ),
+) -> None:
     """Crea hfaf.yaml y el directorio de estado en el directorio actual."""
-    root = Path.cwd()
-    config = default_config(root)
+    try:
+        config = default_config(Path.cwd(), backend=backend, low_spec=low_spec)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    root = config.root
     path = config.save()
     config.state_dir.mkdir(parents=True, exist_ok=True)
     AuditLog(config.audit_path).record("init", root=str(root))
@@ -425,7 +443,7 @@ def gen(
     )
     console.print(Panel(result.answer, title="HFAF — resultado"))
     for check in result.checks:
-        _show_result(check)
+        _show_result(check, target)
     if result.applied:
         console.print("[green]Archivos modificados:[/green] " + ", ".join(result.applied))
 
@@ -442,7 +460,7 @@ def check(target: str = typer.Argument("firmware")) -> None:
         for name, cls in TARGET_CLASSES.items():
             console.print(f"[bold]{name}[/bold]")
             result = cls(config).check()
-            _show_result(result)
+            _show_result(result, name)
             if not result.ok:
                 failures.append(name)
         if failures:
@@ -450,7 +468,7 @@ def check(target: str = typer.Argument("firmware")) -> None:
             raise typer.Exit(1)
         return
     result = _target(target, config).check()
-    _show_result(result)
+    _show_result(result, target)
     if not result.ok:
         raise typer.Exit(1)
 
@@ -509,7 +527,7 @@ def sim(
     """Simula HDL (o firmware, si hay QEMU configurado)."""
     config = _config()
     result = _target(target, config).sim(testbench)
-    _show_result(result)
+    _show_result(result, target)
     if not result.ok:
         raise typer.Exit(1)
 
@@ -528,6 +546,9 @@ def fix(
         console.print("[green]No hay errores que corregir.[/green]")
         return
     errors = f"{first.stdout}\n{first.stderr}".strip()
+    sugerencias = diagnose(target, errors)
+    if sugerencias:
+        errors += "\nSugerencias: " + "; ".join(sugerencias)
     result = run_loop(
         request="Corrige los errores de verificación del proyecto.",
         target=target_obj,
@@ -542,7 +563,7 @@ def fix(
     )
     console.print(Panel(result.answer, title="HFAF — corrección"))
     for result_check in result.checks:
-        _show_result(result_check)
+        _show_result(result_check, target)
 
 
 @app.command(name="apply")

@@ -6,6 +6,7 @@ from pathlib import Path
 from hfaf.agent.context import build_context
 from hfaf.agent.patch import apply_patches, parse_file_blocks, render_patches
 from hfaf.config import ProjectConfig
+from hfaf.diagnostics import diagnose
 from hfaf.llm.base import Embedder, LLM
 from hfaf.rag.retrieve import format_hits, retrieve
 from hfaf.rag.store import VectorStore
@@ -111,6 +112,9 @@ def run(
             break
 
         errors = f"{check.stdout}\n{check.stderr}".strip()
+        hints = diagnose(target.name, errors)
+        if hints:
+            errors += "\nSugerencias: " + "; ".join(hints)
         files = target.collect_files()
         answer = (
             "La verificación falló. Se propone un parche correctivo en la siguiente "
