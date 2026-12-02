@@ -3,6 +3,7 @@ name: Publish to PyPI (manual retry)
 # Se ejecuta manualmente, o al modificar este archivo. El job está protegido
 # por la variable de repositorio PYPI_READY: configura el trusted publisher en
 # PyPI y crea esa variable con valor "true" antes de habilitar la publicación.
+# Verificado el 2026-12-01.
 on:
   workflow_dispatch:
   push:
