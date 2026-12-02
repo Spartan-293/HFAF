@@ -1,0 +1,47 @@
+name: CI debug
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-debug.yml
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: |
+          set +e
+          python -m pytest -q > pytest.log 2>&1
+          echo "rc=$?" >> pytest.log
+          cat pytest.log
+      - name: Publish log
+        if: steps.test.outcome == 'failure'
+        run: |
+          cp pytest.log /tmp/pytest.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "ci-debug-${{ matrix.python-version }}"
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/pytest.log pytest.log
+          git add pytest.log
+          git commit -m "CI failure log for Python ${{ matrix.python-version }}"
+          git push -f origin "HEAD:ci-debug-${{ matrix.python-version }}"
