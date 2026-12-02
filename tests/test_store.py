@@ -20,6 +20,17 @@ class FakeEmbedder:
         return vectors
 
 
+def test_cache_invalidates_when_another_store_writes(tmp_path: Path) -> None:
+    embedder = FakeEmbedder()
+    path = tmp_path / "index.sqlite3"
+    with VectorStore(path) as first, VectorStore(path) as second:
+        first.add([Chunk("a.txt", "txt", 0, "contenido alfa")], embedder)
+        assert first.search("alfa", embedder)[0].source == "a.txt"
+        second.clear()
+        second.add([Chunk("b.txt", "txt", 0, "contenido beta")], embedder)
+        assert first.search("beta", embedder)[0].source == "b.txt"
+
+
 def test_add_and_search(tmp_path: Path) -> None:
     embedder = FakeEmbedder()
     with VectorStore(tmp_path / "index.sqlite3") as store:

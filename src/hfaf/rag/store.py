@@ -50,7 +50,7 @@ class VectorStore:
         )
         self._conn.commit()
         self._version = 0
-        self._cache_key: tuple[int, int] | None = None
+        self._cache_key: tuple[int, int, int] | None = None
         self._cached_rows: list[tuple] | None = None
         self._cached_matrix: np.ndarray | None = None
 
@@ -86,7 +86,10 @@ class VectorStore:
             return []
         vector = np.asarray(embedder.embed(query)[0], dtype=np.float32)
 
-        key = (self._version, len(rows))
+        count, max_id = self._conn.execute(
+            "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM documents"
+        ).fetchone()
+        key = (self._version, count, max_id)
         if self._cache_key != key or self._cached_matrix is None:
             self._cached_rows = rows
             self._cached_matrix = np.stack(

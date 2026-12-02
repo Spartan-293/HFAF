@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `check`, `sim` and injected into `fix`.
 - GHDL target for VHDL with a counter/testbench demo.
 - KiCad structural validation of `.kicad_sch`/`.kicad_pcb` before ERC/DRC.
-- Cached embedding matrix in the vector store for faster repeated RAG queries.
+- Cached embedding matrix in the vector store for faster repeated RAG queries,
+  invalidated across store instances when the index changes.
 - Public `ROADMAP.md` and `docs/TUTORIAL.md` ("from zero to firmware").
 
 ## [0.1.1] - 2026-12-02

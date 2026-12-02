@@ -253,9 +253,18 @@ def init(
     config.state_dir.mkdir(parents=True, exist_ok=True)
     AuditLog(config.audit_path).record("init", root=str(root))
     console.print(f"[green]Creado[/green] {path}")
-    console.print(
-        "Ajusta las rutas de los modelos GGUF en 'model' y ejecuta 'hfaf doctor'."
-    )
+    if config.model.backend == "cloud":
+        console.print(
+            "Backend cloud: exporta OPENAI_API_KEY y ejecuta 'hfaf doctor'."
+        )
+    elif low_spec:
+        console.print(
+            f"Descarga el modelo {config.model.model_path} y ejecuta 'hfaf doctor'."
+        )
+    else:
+        console.print(
+            "Ajusta las rutas de los modelos GGUF en 'model' y ejecuta 'hfaf doctor'."
+        )
 
 
 @app.command()
