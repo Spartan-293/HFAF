@@ -3,6 +3,12 @@ name: Publish to PyPI
 on:
   release:
     types: [published]
+  workflow_dispatch:
+  # Permite reintentar la publicación al modificar este workflow.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish.yml
 
 jobs:
   build-and-publish:
@@ -10,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      contents: read   # actions/checkout necesita este permiso
-      id-token: write  # trusted publishing (OIDC), sin token en secretos
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
