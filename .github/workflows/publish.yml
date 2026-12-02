@@ -1,5 +1,6 @@
 name: Publish to PyPI
 
+# Reintento tras corregir el trusted publisher en PyPI (2026-12-02).
 on:
   release:
     types: [published]
