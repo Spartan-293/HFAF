@@ -1,0 +1,20 @@
+name: Create v0.2.0 release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release-020.yml
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create v0.2.0 --title "HFAF 0.2.0" --notes-file CHANGELOG.md
