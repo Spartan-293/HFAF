@@ -6,10 +6,9 @@ on:
       tag:
         description: Tag al que subir los artefactos
         required: true
-        default: v0.1.0
+        default: v0.1.1
   release:
     types: [published]
-  # Se ejecuta una vez al añadir este workflow para subir los assets de v0.1.0.
   push:
     branches: [main]
     paths:
@@ -34,5 +33,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ inputs.tag || github.event.release.tag_name || 'v0.1.0' }}"
+          TAG="${{ inputs.tag || github.event.release.tag_name || 'v0.1.1' }}"
           gh release upload "$TAG" dist/* --clobber
