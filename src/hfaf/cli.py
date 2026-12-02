@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -240,65 +241,95 @@ def init() -> None:
 
 
 @app.command()
-def doctor() -> None:
+def doctor(
+    as_json: bool = typer.Option(False, "--json", help="Salida JSON para scripts."),
+) -> None:
     """Comprueba modelos y herramientas disponibles."""
     config = _config()
-    table = Table(title="HFAF doctor")
-    table.add_column("Componente")
-    table.add_column("Estado")
-
     backend = config.model.backend
-    table.add_row("backend", config.model.backend)
+    report: dict[str, object] = {
+        "backend": backend,
+        "threads": config.model.n_threads,
+        "context": config.model.n_ctx,
+        "max_tokens": config.model.max_tokens,
+    }
+
     if backend == "llama_cli":
         from shutil import which
 
         binary = config.model.cli_binary
         expanded = config.resolve_path(binary)
         ok = expanded.is_file() or which(binary) is not None or which(str(expanded)) is not None
-        table.add_row("llama-cli", f"[green]{binary}[/green]" if ok else f"[red]{binary}[/red]")
+        report["llama-cli"] = {"path": binary, "ok": ok}
     elif backend == "cloud":
         try:
-            key_env, _host, api_key = _cloud_settings(config)
-            table.add_row(
-                "API key",
-                f"[green]{key_env} configurada[/green]" if api_key else f"[red]{key_env} falta[/red]",
-            )
-            table.add_row(
-                "proveedor", f"{config.model.cloud_model} @ {config.model.cloud_base_url}"
-            )
+            key_env, host, api_key = _cloud_settings(config)
+            report["cloud"] = {
+                "key_env": key_env,
+                "key_present": bool(api_key),
+                "model": config.model.cloud_model,
+                "base_url": config.model.cloud_base_url,
+                "host": host,
+            }
         except typer.BadParameter as exc:
-            table.add_row("cloud", f"[red]{exc}[/red]")
+            report["cloud"] = {"error": str(exc)}
     else:
         try:
             import llama_cpp  # noqa: F401
 
-            table.add_row("llama-cpp-python", "[green]instalado[/green]")
+            report["llama-cpp-python"] = {"ok": True}
         except ImportError:
-            table.add_row("llama-cpp-python", "[red]falta[/red]")
+            report["llama-cpp-python"] = {"ok": False}
 
     if backend in ("llama_cli", "llama_cpp"):
+        report["models"] = {}
         for label, value in (
-            ("modelo GGUF", config.model.model_path),
-            ("embeddings GGUF", config.model.embed_path or "(hashing léxico)"),
+            ("generation", config.model.model_path),
+            ("embeddings", config.model.embed_path or "lexical-hash"),
         ):
-            path = config.resolve_path(value) if value and value != "(hashing léxico)" else None
-            ok = bool(path and path.is_file()) or value == "(hashing léxico)"
-            table.add_row(label, f"[green]{value}[/green]" if ok else f"[red]{value}[/red]")
+            path = config.resolve_path(value) if value and value != "lexical-hash" else None
+            report["models"][label] = {
+                "path": value,
+                "ok": bool(path and path.is_file()) or value == "lexical-hash",
+            }
 
+    report["targets"] = {
+        name: cls(config).probe() for name, cls in TARGET_CLASSES.items()
+    }
+
+    if as_json:
+        console.print_json(json.dumps(report, ensure_ascii=False))
+        return
+
+    table = Table(title="HFAF doctor")
+    table.add_column("Componente")
+    table.add_column("Estado")
+    table.add_row("backend", backend)
+    for key, value in report.items():
+        if key in {"backend", "targets", "threads", "context", "max_tokens", "models"}:
+            continue
+        if isinstance(value, dict) and "ok" in value:
+            table.add_row(key, "[green]sí[/green]" if value["ok"] else "[red]no[/red]")
+        elif isinstance(value, dict) and "key_present" in value:
+            table.add_row("API key", "[green]configurada[/green]" if value["key_present"] else "[red]falta[/red]")
+            table.add_row("proveedor", f"{value['model']} @ {value['base_url']}")
+        elif isinstance(value, dict) and "error" in value:
+            table.add_row(key, f"[red]{value['error']}[/red]")
+    if "models" in report:
+        for label, info in report["models"].items():
+            table.add_row(
+                label,
+                f"[green]{info['path']}[/green]" if info["ok"] else f"[red]{info['path']}[/red]",
+            )
     table.add_row(
         "CPU / RAM",
         f"{config.model.n_threads} hilos · ctx {config.model.n_ctx} · "
         f"máx {config.model.max_tokens} tokens",
     )
-
-    for name, cls in TARGET_CLASSES.items():
-        tools = cls(config).probe()
-        detail = "  ".join(
-            f"{tool}={'sí' if ok else 'no'}" for tool, ok in tools.items()
-        )
+    for name, tools in report["targets"].items():
+        detail = "  ".join(f"{tool}={'sí' if ok else 'no'}" for tool, ok in tools.items())
         color = "green" if any(tools.values()) else "red"
         table.add_row(f"target {name}", f"[{color}]{detail}[/{color}]")
-
     console.print(table)
 
 
@@ -341,17 +372,29 @@ def _ask_prompt(hits_text: str, question: str, budget: int) -> str:
 
 
 @app.command()
-def ask(question: str, top_k: int = 6) -> None:
+def ask(
+    question: str,
+    top_k: int = 6,
+    context_only: bool = typer.Option(
+        False, "--context-only", help="Muestra los fragmentos RAG sin llamar al modelo."
+    ),
+) -> None:
     """Pregunta sobre la base de conocimiento (RAG, sin modificar archivos)."""
     config = _config()
-    llm, embedder = _models(config)
+    embedder = _embedder(config)
     hits = retrieve(
         question,
         VectorStore(config.db_path),
         embedder,
         top_k=min(top_k, config.rag_top_k),
     )
-    prompt = _ask_prompt(format_hits(hits, config.context_chars), question, config.context_chars)
+    context = format_hits(hits, config.context_chars)
+    if context_only:
+        AuditLog(config.audit_path).record("ask_context", question=question, hits=len(hits))
+        console.print(Panel(context, title="HFAF — contexto RAG"))
+        return
+    llm, _ = _models(config)
+    prompt = _ask_prompt(context, question, config.context_chars)
     AuditLog(config.audit_path).record("ask", question=question, hits=len(hits))
     console.print(Panel(llm.generate(prompt), title="HFAF — respuesta"))
 
@@ -361,6 +404,9 @@ def gen(
     request: str,
     target: str = "firmware",
     iterations: int = typer.Option(2, min=1, max=5),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Muestra la propuesta sin aplicar ni verificar."
+    ),
 ) -> None:
     """Propone cambios, pide aprobación y los verifica."""
     config = _config()
@@ -375,6 +421,7 @@ def gen(
         approver=_approver_for(config.root),
         audit=AuditLog(config.audit_path),
         max_iterations=iterations,
+        dry_run=dry_run,
     )
     console.print(Panel(result.answer, title="HFAF — resultado"))
     for check in result.checks:
@@ -409,9 +456,38 @@ def check(target: str = typer.Argument("firmware")) -> None:
 
 
 @app.command(name="config")
-def show_config() -> None:
+def show_config(
+    check: bool = typer.Option(False, "--check", help="Valida la configuración y sale."),
+) -> None:
     """Muestra la configuración efectiva (secretos redactados)."""
     config = _config()
+    if check:
+        problems: list[str] = []
+        if config.model.backend not in {"llama_cli", "llama_cpp", "cloud"}:
+            problems.append(f"backend desconocido: {config.model.backend}")
+        if config.model.backend in {"llama_cli", "llama_cpp"} and not config.model.model_path:
+            problems.append("falta model.model_path")
+        for key, value in (
+            ("chunk_size", config.chunk_size),
+            ("chunk_overlap", config.chunk_overlap),
+            ("context_chars", config.context_chars),
+            ("rag_top_k", config.rag_top_k),
+            ("n_ctx", config.model.n_ctx),
+            ("max_tokens", config.model.max_tokens),
+        ):
+            if value <= 0:
+                problems.append(f"{key} debe ser mayor que 0")
+        if config.chunk_overlap >= config.chunk_size:
+            problems.append("chunk_overlap debe ser menor que chunk_size")
+        for name in config.targets:
+            if name not in TARGET_CLASSES:
+                problems.append(f"target desconocido: {name}")
+        if problems:
+            for problem in problems:
+                console.print(f"[red]✗ {problem}[/red]")
+            raise typer.Exit(1)
+        console.print("[green]Configuración válida[/green]")
+        return
     data = {
         "root": str(config.root),
         "name": config.name,

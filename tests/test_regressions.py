@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import stat
 from pathlib import Path
 
@@ -194,3 +195,39 @@ def test_version_option() -> None:
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0
     assert "0.1.1" in result.stdout
+
+
+def test_doctor_json_output(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("hfaf.yaml").write_text("name: test\nmodel:\n  backend: cloud\n")
+    result = CliRunner().invoke(app, ["doctor", "--json"])
+    assert result.exit_code == 0
+    report = json.loads(result.stdout)
+    assert report["backend"] == "cloud"
+    assert "targets" in report
+
+
+def test_config_check_rejects_invalid_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("hfaf.yaml").write_text("name: test\nchunk_size: 0\n")
+    result = CliRunner().invoke(app, ["config", "--check"])
+    assert result.exit_code == 1
+    assert "chunk_size" in result.stdout
+
+
+def test_gen_dry_run_does_not_apply(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class FakeLLM:
+        def generate(self, prompt, **kwargs):
+            return "<<<FILE: src/nuevo.c>>>\nint x;\n<<<END>>>"
+
+    monkeypatch.setattr("hfaf.cli._models", lambda config: (FakeLLM(), _FakeEmbedder()))
+    monkeypatch.chdir(tmp_path)
+    Path("hfaf.yaml").write_text("name: test\nmodel:\n  backend: cloud\n")
+    result = CliRunner().invoke(app, ["gen", "crear archivo", "--dry-run"])
+    assert result.exit_code == 0
+    assert "--dry-run" in result.stdout
+    assert not Path("src/nuevo.c").exists()

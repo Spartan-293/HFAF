@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Global `--version` option.
 - `hfaf check all` to verify firmware, HDL and PCB in one command.
 - `hfaf config` to print the effective configuration with secrets redacted.
+- `hfaf config --check` to validate the configuration.
+- `hfaf doctor --json` for machine-readable diagnostics.
+- `hfaf ask --context-only` to inspect RAG hits without calling the model.
+- `hfaf gen --dry-run` to show the proposed diff without applying it.
 
 ### Changed
 

@@ -35,6 +35,7 @@ def run(
     audit: AuditLog,
     initial_errors: str = "",
     max_iterations: int = 2,
+    dry_run: bool = False,
 ) -> LoopResult:
     """Generar → proponer → aprobar → aplicar → verificar → (corregir)."""
     hits = retrieve(request, store, embedder, top_k=config.rag_top_k)
@@ -79,6 +80,14 @@ def run(
 
         diff = render_patches(patches)
         audit.record("proposal", target=target.name, files=[p.path for p in patches])
+        if dry_run:
+            audit.record("dry_run", target=target.name, files=[p.path for p in patches])
+            return LoopResult(
+                answer="Propuesta generada (--dry-run; no se aplicaron cambios):\n"
+                + diff[:12000],
+                applied=[],
+                checks=[],
+            )
         if not approver(diff):
             answer = "Cambios rechazados por el usuario. " + output[:1000]
             audit.record("approval", target=target.name, approved=False)

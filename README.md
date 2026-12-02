@@ -52,6 +52,13 @@ hfaf gen "add an I2C driver for the sensor" --target firmware
 hfaf check firmware
 hfaf fix firmware
 hfaf apply patch.hfaf
+
+# Opciones útiles
+hfaf check all                  # verifica firmware, HDL y PCB
+hfaf doctor --json              # diagnóstico para scripts
+hfaf config --check             # valida hfaf.yaml
+hfaf ask "..." --context-only   # muestra los fragmentos RAG sin llamar al LLM
+hfaf gen "..." --dry-run        # muestra el diff sin aplicarlo
 ```
 
 ## Configuration
